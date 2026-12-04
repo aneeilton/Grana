@@ -125,7 +125,6 @@ export function InvestimentosScreen({
     [investimentos, competencia, retiradaPorMes]
   );
   const lucroProjecao = projecao.reduce((s, m) => s + m.lucroLiquido, 0);
-  const retiradaProjecao = projecao.reduce((s, m) => s + m.retirada, 0);
   const saldoFinal = projecao.at(-1)?.saldoLiquido ?? totalAtual;
 
   const porInstituicao = useMemo(() => {
@@ -525,29 +524,26 @@ export function InvestimentosScreen({
         {aba === "projecao" && (
           <>
             <Card className="p-0">
-              <div className="grid grid-cols-[1fr_auto_auto_auto] gap-x-3 border-b border-ink-100 px-4 py-2 text-[12px] font-medium text-ink-400">
+              <div className="grid grid-cols-[1fr_auto_auto] gap-x-4 border-b border-ink-100 px-4 py-2 text-[12px] font-medium text-ink-400">
                 <span>Mês</span>
-                <span className="text-right">Lucro líq.</span>
-                <span className="text-right">Retirada</span>
-                <span className="text-right">Saldo líq.</span>
+                <span className="text-right">Lucro líq. no mês</span>
+                <span className="text-right">Saldo líq. no fim</span>
               </div>
               <ul className="divide-y divide-ink-100">
                 {projecao.map((m) => (
-                  <li key={m.competencia} className="grid grid-cols-[1fr_auto_auto_auto] gap-x-3 px-4 py-2.5 text-[14px]">
+                  <li key={m.competencia} className="grid grid-cols-[1fr_auto_auto] gap-x-4 px-4 py-2.5 text-[14px]">
                     <span className="text-ink-700">
                       {monthLabel(m.competencia)}
                       <span className="block text-[11px] text-ink-400">Selic {pct(selicDoMes(m.competencia))}</span>
                     </span>
                     <span className="text-right font-medium text-brand-700">{formatMoney(m.lucroLiquido)}</span>
-                    <span className="text-right text-ink-500">{m.retirada ? `−${formatMoney(m.retirada)}` : "—"}</span>
                     <span className="text-right font-semibold text-ink-900">{formatMoney(m.saldoLiquido)}</span>
                   </li>
                 ))}
               </ul>
-              <div className="grid grid-cols-[1fr_auto_auto_auto] gap-x-3 border-t border-ink-100 px-4 py-2.5 text-[14px] font-semibold">
+              <div className="grid grid-cols-[1fr_auto_auto] gap-x-4 border-t border-ink-100 px-4 py-2.5 text-[14px] font-semibold">
                 <span className="text-ink-900">Total</span>
                 <span className="text-right text-brand-700">{formatMoney(lucroProjecao)}</span>
-                <span className="text-right text-ink-500">{retiradaProjecao ? `−${formatMoney(retiradaProjecao)}` : "—"}</span>
                 <span className="text-right text-ink-900">{formatMoney(saldoFinal)}</span>
               </div>
             </Card>
@@ -557,7 +553,7 @@ export function InvestimentosScreen({
                 <li>· Selic média de cada mês na tabela (Focus: 13,25% no fim de 2026, 11,75% no fim de 2027).</li>
                 <li>· IPCA de {pct(PREMISSAS.ipcaAnual)} ao ano. ETFs pelo retorno esperado cadastrado (não é garantia).</li>
                 <li>· Saldo líquido = como se resgatasse no fim do mês: já sem IR e custódia.</li>
-                <li>· Retiradas vêm do item &quot;Retirada da carteira&quot; do Fluxo.</li>
+                <li>· Se um dia lançar valor no item &quot;Retirada da carteira&quot; do Fluxo, ele já sai do saldo.</li>
                 <li>· Juros semestrais (CRI) aparecem como rendimento acumulado.</li>
               </ul>
               <p className="caption mt-2">Período: {monthYearLabel(projecao[0]?.competencia ?? competencia)} a {monthYearLabel(projecao.at(-1)?.competencia ?? competencia)}.</p>
