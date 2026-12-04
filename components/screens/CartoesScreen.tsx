@@ -1,13 +1,14 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { CreditCard, Pencil } from "@/components/ui/icons";
+import { CreditCard, Pencil, TriangleAlert } from "@/components/ui/icons";
 import { createClient } from "@/lib/supabase/client";
 import { Card, EmptyState, SectionHeader } from "@/components/ui/Card";
 import { MoneyInput } from "@/components/ui/MoneyInput";
 import { SummaryCard } from "@/components/ui/SummaryCard";
-import { currentCompetencia, formatMoney } from "@/lib/format";
+import { MES_INICIAL, currentCompetencia, formatMoney, monthLabel, monthYearLabel, shiftCompetencia } from "@/lib/format";
 import { comprasPorCartao, saldoDevedorCartao } from "@/lib/cartoes";
+import { valoresEfetivosPorItem } from "@/lib/projection";
 import type { Item, Lancamento } from "@/lib/types";
 
 function usoCor(pct: number) {
@@ -36,6 +37,26 @@ export function CartoesScreen({ items, lancamentos }: { items: Item[]; lancament
         .sort((a, b) => b.pct - a.pct),
     [cartoes, compras, lancamentos, competencia]
   );
+
+  // Lembrete: faturas do mês anterior (cartão + compras lançadas nele)
+  // que ainda não foram marcadas como pagas.
+  const competenciaAnterior = useMemo(() => shiftCompetencia(competencia, -1), [competencia]);
+  const faturasPendentes = useMemo(() => {
+    if (competenciaAnterior < MES_INICIAL) return [];
+    return cartoes
+      .map((c) => {
+        const itens = [c, ...(compras.get(c.id) ?? [])];
+        const efetivos = valoresEfetivosPorItem(itens, lancamentos, competenciaAnterior);
+        let valor = 0;
+        for (const ef of efetivos.values()) valor += ef.valor;
+        const pago =
+          lancamentos.find((l) => l.item_id === c.id && l.competencia === competenciaAnterior)?.pago ?? false;
+        return { id: c.id, nome: c.nome, valor, pago };
+      })
+      .filter((f) => f.valor > 0 && !f.pago)
+      .sort((a, b) => b.valor - a.valor);
+  }, [cartoes, compras, lancamentos, competenciaAnterior]);
+  const totalFaturasPendentes = faturasPendentes.reduce((s, f) => s + f.valor, 0);
 
   const limiteGeral = useMemo(() => linhas.reduce((s, c) => s + (c.limite ?? 0), 0), [linhas]);
   const usadoGeral = useMemo(() => linhas.reduce((s, c) => s + c.usado, 0), [linhas]);
@@ -157,6 +178,31 @@ export function CartoesScreen({ items, lancamentos }: { items: Item[]; lancament
 
   return (
     <div className="space-y-6 px-4">
+      {faturasPendentes.length > 0 && (
+        <Card className="border border-sun-400/60">
+          <div className="flex items-start gap-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sun-100 text-sun-500">
+              <TriangleAlert size={18} strokeWidth={2.4} aria-hidden />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-[13px] text-ink-500">
+                Lembrete · faturas sem pagar em {monthYearLabel(competenciaAnterior)}
+              </p>
+              <p className="text-[17px] font-bold leading-tight text-ink-900">{formatMoney(totalFaturasPendentes)}</p>
+            </div>
+          </div>
+          <ul className="mt-3 space-y-1.5">
+            {faturasPendentes.map((f) => (
+              <li key={f.id} className="flex items-center justify-between gap-3 text-[14px]">
+                <span className="truncate text-ink-700">{f.nome}</span>
+                <span className="shrink-0 font-semibold text-ink-900">{formatMoney(f.valor)}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="caption mt-3">Marque como paga em Despesas, no mês de {monthLabel(competenciaAnterior)}.</p>
+        </Card>
+      )}
+
       <SummaryCard
         tone="grape"
         title="Limite disponível"

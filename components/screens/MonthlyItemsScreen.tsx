@@ -3,7 +3,7 @@
 import { MoneyInput } from "@/components/ui/MoneyInput";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Check, CreditCard, Pencil, Receipt, Repeat, Trash2, TrendingUp, Wallet } from "@/components/ui/icons";
+import { Check, CreditCard, Pencil, Receipt, Repeat, Trash2, TrendingUp, TriangleAlert, Wallet } from "@/components/ui/icons";
 import { createClient } from "@/lib/supabase/client";
 import { TopHeader } from "@/components/TopHeader";
 import { Card, EmptyState } from "@/components/ui/Card";
@@ -53,6 +53,26 @@ const CATEGORIAS = [
 ] as const;
 
 type CategoriaId = (typeof CATEGORIAS)[number]["id"];
+
+/**
+ * Se o item aparece na lista de uma competência. Compras lançadas num
+ * cartão não aparecem soltas: entram no card do cartão, somando na fatura.
+ */
+function itemVisivelNoMes(
+  i: Item,
+  comp: string,
+  lancDoMes: Record<string, Lancamento>,
+  todosLancamentos: Lancamento[]
+): boolean {
+  return (
+    !i.cartao_id &&
+    (i.fixo ||
+      ocorreNoMes(i, comp) ||
+      (!ehSazonal(i) && i.competencia_unica === comp) ||
+      lancDoMes[i.id] !== undefined ||
+      (i.parcelas_total != null && rotuloParcela(i, todosLancamentos, comp) !== null))
+  );
+}
 
 /** Mesma separação dos grupos da lista de Despesas. */
 function categoriaDespesa(i: Item): CategoriaId {
@@ -195,21 +215,40 @@ export function MonthlyItemsScreen({
   // Compras lançadas num cartão nao aparecem soltas na lista: entram
   // dentro do card do cartao, somando na fatura (ver renderItem).
   const itemsVisiveis = useMemo(
-    () =>
-      items.filter(
-        (i) =>
-          !i.cartao_id &&
-          (i.fixo ||
-            ocorreNoMes(i, competencia) ||
-            (!ehSazonal(i) && i.competencia_unica === competencia) ||
-            lancamentos[i.id] !== undefined ||
-            (i.parcelas_total != null && rotuloParcela(i, todosLancamentos, competencia) !== null))
-      ),
+    () => items.filter((i) => itemVisivelNoMes(i, competencia, lancamentos, todosLancamentos)),
     [items, competencia, lancamentos, todosLancamentos]
   );
 
   const cartoesCadastrados = useMemo(() => items.filter((i) => i.cartao), [items]);
   const compras = useMemo(() => comprasPorCartao(items), [items]);
+
+  // Lembrete: o que ficou sem pagar/receber no mês anterior ao selecionado
+  // (cartão já somando as compras da fatura). Mesma regra de visibilidade
+  // e de valor da lista, só que olhando a competência anterior.
+  const competenciaAnterior = useMemo(() => shiftCompetencia(competencia, -1), [competencia]);
+  const pendentesAnterior = useMemo(() => {
+    if (competenciaAnterior < MES_INICIAL) return { linhas: [], total: 0 };
+    const lancDoMes: Record<string, Lancamento> = {};
+    for (const l of todosLancamentos) {
+      if (l.competencia === competenciaAnterior) lancDoMes[l.item_id] = l;
+    }
+    const efetivosAnt = valoresEfetivosPorItem(items, todosLancamentos, competenciaAnterior);
+    const linhas = items
+      .filter((i) => itemVisivelNoMes(i, competenciaAnterior, lancDoMes, todosLancamentos))
+      .filter((i) => !ehRegistroDeLance(i))
+      .map((i) => ({
+        id: i.id,
+        nome: i.nome,
+        cartao: i.cartao,
+        valor:
+          (efetivosAnt.get(i.id)?.valor ?? 0) +
+          (i.cartao ? totalComprasNoMes(compras.get(i.id), efetivosAnt) : 0),
+        feito: lancDoMes[i.id]?.pago ?? false,
+      }))
+      .filter((l) => l.valor > 0 && !l.feito)
+      .sort((a, b) => b.valor - a.valor);
+    return { linhas, total: linhas.reduce((s, l) => s + l.valor, 0) };
+  }, [items, todosLancamentos, competenciaAnterior, compras]);
 
   function ordenarPorPendente(lista: Item[]) {
     return [...lista].sort(
@@ -819,6 +858,47 @@ export function MonthlyItemsScreen({
 
       <div className="space-y-4 px-4 pt-1">
         <MonthSelector competencia={competencia} onChange={setCompetencia} minCompetencia={MES_INICIAL} />
+
+        {pendentesAnterior.linhas.length > 0 && (
+          <Card className="border border-sun-400/60">
+            <div className="flex items-start gap-3">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sun-100 text-sun-500">
+                <TriangleAlert size={18} strokeWidth={2.4} aria-hidden />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-[13px] text-ink-500">
+                  Lembrete · ficou {tipo === "receita" ? "sem receber" : "sem pagar"} em{" "}
+                  {monthYearLabel(competenciaAnterior)}
+                </p>
+                <p className="text-[17px] font-bold leading-tight text-ink-900">
+                  {formatMoney(pendentesAnterior.total)}
+                  <span className="ml-1 text-[13px] font-medium text-ink-500">
+                    · {pendentesAnterior.linhas.length}{" "}
+                    {pendentesAnterior.linhas.length === 1 ? "item" : "itens"}
+                  </span>
+                </p>
+              </div>
+            </div>
+            <ul className="mt-3 space-y-1.5">
+              {pendentesAnterior.linhas.map((l) => (
+                <li key={l.id} className="flex items-center justify-between gap-3 text-[14px]">
+                  <span className="flex min-w-0 items-center gap-1.5 text-ink-700">
+                    {l.cartao && <CreditCard size={14} className="shrink-0 text-grape-600" aria-label="cartão" />}
+                    <span className="truncate">{l.nome}</span>
+                  </span>
+                  <span className="shrink-0 font-semibold text-ink-900">{formatMoney(l.valor)}</span>
+                </li>
+              ))}
+            </ul>
+            <button
+              type="button"
+              onClick={() => setCompetencia(competenciaAnterior)}
+              className="mt-3 w-full rounded-2xl bg-ink-100 py-2 text-[14px] font-semibold text-ink-800 transition active:scale-[0.98]"
+            >
+              Ver {monthLabel(competenciaAnterior)} e marcar {tipo === "receita" ? "recebidos" : "pagos"}
+            </button>
+          </Card>
+        )}
 
         {resumoMes.linhas.length > 0 && (
           <SummaryCard
