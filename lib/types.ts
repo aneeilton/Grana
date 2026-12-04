@@ -99,3 +99,25 @@ export type Emprestimo = {
   consorcio_id: string | null; // cota em que o dinheiro foi usado (lance)
   created_at: string;
 };
+
+export type Indexador = "selic" | "cdi" | "pre" | "ipca" | "rv";
+export type Garantia = "governo" | "fgc" | "nenhuma";
+
+export type Investimento = {
+  id: string;
+  user_id: string;
+  conta_id: string | null; // instituição onde está aplicado
+  nome: string;
+  tipo: string; // tesouro, lci, lca, cdb, cri, cra, etf, fii, outro
+  indexador: Indexador;
+  taxa: number; // ver supabase/migrations/0015_investimentos.sql
+  isento: boolean;
+  valor_aplicado: number;
+  data_aplicacao: string; // YYYY-MM-DD
+  vencimento: string | null;
+  liquidez: string | null;
+  garantia: Garantia;
+  juros: "mensal" | "semestral" | null;
+  custodia: boolean;
+  created_at: string;
+};

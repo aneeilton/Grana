@@ -3,12 +3,13 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowLeftRight, CalendarRange, House, Landmark, LayoutGrid } from "@/components/ui/icons";
+import { ArrowLeftRight, CalendarRange, House, Landmark, LayoutGrid, PiggyBank } from "@/components/ui/icons";
 
 const TABS = [
   { href: "/", label: "Início", icon: House },
   { href: "/fluxo", label: "Fluxo", icon: ArrowLeftRight },
   { href: "/patrimonio", label: "Patrimônio", icon: Landmark },
+  { href: "/investimentos", label: "Investir", icon: PiggyBank },
   { href: "/semestre", label: "Semestre", icon: CalendarRange },
   { href: "/mais", label: "Mais", icon: LayoutGrid },
 ];
