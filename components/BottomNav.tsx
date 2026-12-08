@@ -15,7 +15,7 @@ const TABS = [
 ];
 
 /**
- * Barra de abas no padrão do iOS: material translúcido sobre o conteúdo,
+ * Barra de abas no padrão do iOS: cápsula de vidro flutuante sobre o conteúdo,
  * ícone preenchido + tinta azul na aba atual, contorno cinza nas demais.
  * Some ao rolar pra baixo (mais tela pro conteúdo) e volta ao rolar pra
  * cima ou ao chegar no topo.
@@ -46,11 +46,12 @@ export function BottomNav() {
   return (
     <nav
       aria-label="Seções do app"
-      className={`safe-bottom sticky bottom-0 z-20 bg-bar/80 shadow-bar backdrop-blur-xl backdrop-saturate-[1.8] transition-transform duration-300 ease-out-expo ${
-        oculta ? "translate-y-full" : "translate-y-0"
+      className={`fixed inset-x-0 bottom-0 z-20 mx-auto max-w-md px-3 pb-[max(12px,env(safe-area-inset-bottom))] transition-transform duration-300 ease-out-expo ${
+        oculta ? "translate-y-[calc(100%+12px)]" : "translate-y-0"
       }`}
     >
-      <ul className="flex items-stretch justify-between px-1">
+      {/* barra flutuante de vidro, em cápsula, solta da borda */}
+      <ul className="flex items-stretch justify-between rounded-[30px] bg-surface px-1.5 py-0.5">
         {TABS.map((tab) => {
           const active = tab.href === "/" ? pathname === "/" : pathname.startsWith(tab.href);
           const Icon = tab.icon;

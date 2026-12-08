@@ -9,14 +9,15 @@ import { useState, type ReactNode } from "react";
  *   título (o que é) · valor (o número que importa) · linha de apoio
  *   · barra opcional · lista opcional por item + total
  *
- * A cor de cada um tem papel fixo: brand = saldo/receitas, coral =
+ * A cor de cada um tem papel fixo: accent = saldo (Início), brand = receitas, coral =
  * despesas, grape = cartões/projeção, sky = consórcio.
  */
 const TONES = {
-  brand: "bg-brand-600",
-  coral: "bg-coral-500",
-  grape: "bg-grape-500",
-  sky: "bg-sky-500",
+  accent: "bg-gradient-to-br from-[#0a84ff] to-[#0050c8]",
+  brand: "bg-gradient-to-br from-brand-500 to-brand-700",
+  coral: "bg-gradient-to-br from-coral-400 to-coral-600",
+  grape: "bg-gradient-to-br from-grape-400 to-grape-600",
+  sky: "bg-gradient-to-br from-sky-400 to-sky-600",
 } as const;
 
 export type SummaryRow = {
@@ -64,7 +65,14 @@ export function SummaryCard({
   const escondidas = (rows?.length ?? 0) - (visiveis?.length ?? 0);
 
   return (
-    <section className={`rounded-3xl ${TONES[tone]} px-4 py-3.5 text-white`}>
+    <section
+      className={`relative isolate overflow-hidden rounded-3xl ${TONES[tone]} px-4 py-3.5 text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.35),0_10px_28px_rgb(0_60_160/0.18)]`}
+    >
+      {/* reflexo de vidro no alto do card */}
+      <span
+        aria-hidden
+        className="pointer-events-none absolute -right-10 -top-16 -z-10 h-40 w-40 rounded-full bg-white/20 blur-2xl"
+      />
       <p className="text-[13px] font-medium text-white/75">{title}</p>
       <p className="mt-1 text-[28px] font-bold leading-none tracking-[-0.02em]">
         {value}

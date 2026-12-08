@@ -437,6 +437,46 @@ export function DashboardScreen({
 
   const criticoAperto = !!critico && critico.saldoFinal < reserva.custoMensal;
 
+  // Cartão "Atenção": só o que pede ação agora, sempre no mês real de hoje
+  // (não no mês do seletor). Contas vencidas ou vencendo em até 5 dias e
+  // ainda não pagas, e o mês fechando no vermelho. Sem nada, o cartão some.
+  const alertas = useMemo(() => {
+    const hojeComp = currentCompetencia();
+    const diaHoje = new Date().getDate();
+    const efetivos = valoresEfetivosPorItem(items, lancamentos, hojeComp);
+    const lista: { id: string; texto: string; valor: number; urgente: boolean; ordem: number }[] = [];
+    for (const i of items) {
+      if (i.tipo !== "despesa" || i.cartao_id || ehRegistroDeLance(i) || i.dia_vencimento == null) continue;
+      const ef = efetivos.get(i.id);
+      if (ef?.pago) continue;
+      const valor = (ef?.valor ?? 0) + (i.cartao ? totalComprasNoMes(compras.get(i.id), efetivos) : 0);
+      if (valor <= 0) continue;
+      const dias = i.dia_vencimento - diaHoje;
+      if (dias > 5) continue;
+      const quando =
+        dias < 0
+          ? `venceu dia ${i.dia_vencimento}`
+          : dias === 0
+            ? "vence hoje"
+            : dias === 1
+              ? "vence amanhã"
+              : `vence em ${dias} dias`;
+      lista.push({ id: i.id, texto: `${i.nome} ${quando}`, valor, urgente: dias <= 0, ordem: dias });
+    }
+    lista.sort((a, b) => a.ordem - b.ordem);
+    if (livreAposFaturas < 0) {
+      lista.unshift({
+        id: "mes-vermelho",
+        texto: "O mês fecha no vermelho",
+        valor: livreAposFaturas,
+        urgente: true,
+        ordem: -999,
+      });
+    }
+    return lista;
+  }, [items, lancamentos, compras, livreAposFaturas]);
+  const [alertasTodos, setAlertasTodos] = useState(false);
+
   const barrasSemestre: MonthBar[] = proximoSemestre.map((m) => ({
     key: m.competencia,
     label: monthLabel(m.competencia),
@@ -480,8 +520,36 @@ export function DashboardScreen({
       <div className="space-y-6 px-4 pt-1">
         <MonthSelector competencia={competencia} onChange={setCompetencia} minCompetencia={MES_INICIAL} />
 
+        {alertas.length > 0 && (
+          <Card className="p-0">
+            <div className="flex items-center gap-2.5 px-4 pb-1 pt-3.5">
+              <span className="app-icon h-7 w-7 rounded-[8px] bg-sun-400">
+                <TriangleAlert size={16} strokeWidth={2.5} aria-hidden />
+              </span>
+              <h2 className="text-[17px] font-semibold text-ink-900">Atenção</h2>
+            </div>
+            <ul className="divide-y divide-ink-200/60 px-4 pb-1.5">
+              {(alertasTodos ? alertas : alertas.slice(0, 3)).map((a) => (
+                <li key={a.id} className="flex items-center justify-between gap-3 py-2.5 text-[15px]">
+                  <span className={`min-w-0 ${a.urgente ? "font-medium text-coral-500" : "text-ink-800"}`}>{a.texto}</span>
+                  <span className="shrink-0 font-semibold text-ink-900">{fmt(a.valor)}</span>
+                </li>
+              ))}
+            </ul>
+            {alertas.length > 3 && (
+              <button
+                type="button"
+                onClick={() => setAlertasTodos((v) => !v)}
+                className="mb-2 ml-2 min-h-11 rounded-xl px-2 text-[15px] text-accent active:opacity-60"
+              >
+                {alertasTodos ? "Mostrar menos" : `Ver todos (+${alertas.length - 3})`}
+              </button>
+            )}
+          </Card>
+        )}
+
         <SummaryCard
-          tone="brand"
+          tone="accent"
           title="Saldo nas contas"
           value={fmt(saldoAtual)}
           subtitle={

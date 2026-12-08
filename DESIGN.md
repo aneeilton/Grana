@@ -34,10 +34,14 @@ O tema segue o aparelho (`prefers-color-scheme`). As cores moram em variáveis C
 
 Cada família tem um tom de preenchimento (o system color) e um tom de texto mais escuro que passa em contraste AA.
 
-## Superfícies
+## Superfícies (vidro)
 
-- Fundo cinza agrupado (`ink-50`), cards e listas brancos, planos (sem sombra), `rounded-3xl`.
-- Card de resumo (`SummaryCard`): cor sólida, sem degradê.
+Ponto de retorno do visual sem vidro: tag git `visual-antes-vidro`.
+
+- Fundo cinza agrupado (`ink-50`) com brilho colorido atrás (`.glass-glow` no layout das abas: azul, azul-claro e lilás, borrados). É ele que faz o vidro aparecer.
+- Toda superfície `bg-surface` é vidro: branco translúcido (62%), desfoque de 22px, contorno branco fino por dentro e sombra azulada leve. A regra fica no fim de `app/globals.css`, fora das camadas do Tailwind, e vale para o app inteiro. No escuro, mesma ideia com superfície escura.
+- Card de resumo (`SummaryCard`): degradê da cor do papel com reflexo de vidro no canto. O saldo do Início usa `accent` (azul).
+- Cartão "Atenção" no topo do Início: contas não pagas vencidas ou vencendo em até 5 dias e o mês fechando no vermelho. Some quando não há nada.
 - Ícones de linha e de indicador: quadrado colorido sólido com desenho branco (`.app-icon`), como no app Ajustes.
 
 ## Controles
@@ -45,7 +49,7 @@ Cada família tem um tom de preenchimento (o system color) e um tom de texto mai
 - Botões em cápsula (`.btn-primary` azul, `.btn-secondary` cinza com texto azul, `.btn-danger`), alvo mínimo de 44px.
 - `.btn-add`: botão branco com texto azul no fim das listas.
 - Controle segmentado (`Segmented`): trilho cinza, segmento branco elevado.
-- Barra de abas translúcida, ícone preenchido e azul na aba atual. Some ao rolar pra baixo e volta ao rolar pra cima.
+- Barra de abas: cápsula de vidro flutuante, solta das bordas, ícone preenchido e azul na aba atual. Some ao rolar pra baixo e volta ao rolar pra cima.
 - Card de resumo compacto (28px no valor, linhas de 14px); listas com mais de 4 itens ficam recolhidas com "Ver todos".
 - Ícones: Phosphor (equivalente livre aos SF Symbols), via `components/ui/icons.tsx`.
 - Excluir sempre pede confirmação.
@@ -62,4 +66,4 @@ Cada família tem um tom de preenchimento (o system color) e um tom de texto mai
 
 ## Home (ordem)
 
-Saldo → Fluxo do mês (entradas × saídas) → Próximos 6 meses (gráfico + 3 percentuais) → Lançamentos do mês → Gastos do dia a dia → Patrimônio (líquido + composição, reserva e saúde lado a lado; detalhe da nota recolhido).
+Atenção (quando houver) → Saldo → Fluxo do mês (entradas × saídas) → Próximos 6 meses (gráfico + 3 percentuais) → Lançamentos do mês → Gastos do dia a dia → Patrimônio (líquido + composição, reserva e saúde lado a lado; detalhe da nota recolhido).
