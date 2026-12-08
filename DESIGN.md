@@ -36,7 +36,7 @@ Cada família tem um tom de preenchimento (o system color) e um tom de texto mai
 
 ## Superfícies (vidro)
 
-Ponto de retorno do visual sem vidro: tag git `visual-antes-vidro`.
+Ponto de retorno do visual sem vidro: commit `72571c1` (último do visual anterior na main).
 
 - Fundo cinza agrupado (`ink-50`) com brilho colorido atrás (`.glass-glow` no layout das abas: azul, azul-claro e lilás, borrados). É ele que faz o vidro aparecer.
 - Toda superfície `bg-surface` é vidro: branco translúcido (62%), desfoque de 22px, contorno branco fino por dentro e sombra azulada leve. A regra fica no fim de `app/globals.css`, fora das camadas do Tailwind, e vale para o app inteiro. No escuro, mesma ideia com superfície escura.
