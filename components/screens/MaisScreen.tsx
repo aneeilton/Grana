@@ -5,6 +5,7 @@ import { Sparkles } from "@/components/ui/icons";
 import { TopHeader } from "@/components/TopHeader";
 import { Card } from "@/components/ui/Card";
 import { AccountSyncCard } from "@/components/screens/AccountSyncCard";
+import { WidgetCard } from "@/components/screens/WidgetCard";
 
 export function MaisScreen({
   isAnonymous,
@@ -34,6 +35,8 @@ export function MaisScreen({
 
       <div className="space-y-4 px-4 pt-1">
         <AccountSyncCard isAnonymous={isAnonymous} email={email} />
+
+        <WidgetCard />
 
         <Card>
           <p className="text-[13px] font-semibold text-ink-500">
