@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { buildMonthlyProjection } from "@/lib/projection";
-import { currentCompetencia, monthYearLabel } from "@/lib/format";
+import { currentCompetencia, formatMoney, monthYearLabel } from "@/lib/format";
 import type { Conta, GastoDiario, Item, Lancamento } from "@/lib/types";
 
 // Sempre na hora: o widget pede quando o iPhone manda atualizar.
@@ -14,6 +14,9 @@ export const dynamic = "force-dynamic";
  *
  * As contas são as mesmas da Início: projeção do mês com o que ainda não
  * foi pago/recebido, a partir do saldo de hoje.
+ *
+ * ?formato=texto devolve o mesmo resumo em texto pronto, pro app Atalhos
+ * (que só precisa "Obter conteúdo do URL" e "Mostrar resultado").
  */
 export async function GET(request: Request) {
   const url = new URL(request.url);
@@ -54,6 +57,22 @@ export async function GET(request: Request) {
   const mes = serie.find((m) => m.competencia === competencia) ?? serie[0];
   const proximo = serie.find((m) => m.competencia > competencia);
 
+  const rendimentoMensal = (aplicado * taxa) / 100;
+
+  if (url.searchParams.get("formato") === "texto") {
+    const texto = [
+      `Grana+ · ${monthYearLabel(competencia)}`,
+      `Entradas: ${formatMoney(mes.receitaTotal)}`,
+      `Saídas: ${formatMoney(mes.despesaTotal)}`,
+      `Saldo previsto: ${formatMoney(mes.saldoFinal)}`,
+      `Aplicado: ${formatMoney(aplicado)}`,
+      `Rende/mês (${String(taxa).replace(".", ",")}%): + ${formatMoney(rendimentoMensal)}`,
+    ].join("\n");
+    return new Response(texto, {
+      headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
+    });
+  }
+
   return Response.json(
     {
       mes: monthYearLabel(competencia),
@@ -66,7 +85,7 @@ export async function GET(request: Request) {
       saldoPrevistoProximoMes: proximo?.saldoFinal ?? null,
       aplicado,
       taxaMensal: taxa,
-      rendimentoMensal: (aplicado * taxa) / 100,
+      rendimentoMensal,
       atualizadoEm: new Date().toISOString(),
     },
     { headers: { "Cache-Control": "no-store" } }

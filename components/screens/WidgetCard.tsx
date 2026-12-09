@@ -22,6 +22,7 @@ export function WidgetCard() {
   const [carregando, setCarregando] = useState(true);
   const [taxa, setTaxa] = useState("0,8");
   const [copiado, setCopiado] = useState(false);
+  const [linkCopiado, setLinkCopiado] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
   useEffect(() => {
@@ -62,6 +63,21 @@ export function WidgetCard() {
     }
   }
 
+  // Plano B sem Scriptable: link que devolve o resumo em texto pro app
+  // Atalhos (URL → Obter Conteúdo do URL → Mostrar Resultado).
+  async function copiarLinkAtalhos() {
+    if (!token) return;
+    const t = Number(taxa.replace(",", "."));
+    const link = `${window.location.origin}/api/widget?k=${token}&taxa=${Number.isFinite(t) ? t : 0.8}&formato=texto`;
+    try {
+      await navigator.clipboard.writeText(link);
+      setLinkCopiado(true);
+      setTimeout(() => setLinkCopiado(false), 2000);
+    } catch {
+      setErro("Não deu pra copiar automaticamente. Tente de novo no Safari.");
+    }
+  }
+
   return (
     <Card>
       <p className="text-[15px] font-semibold text-ink-900">Widget no iPhone</p>
@@ -88,6 +104,17 @@ export function WidgetCard() {
             <li>Na tela inicial, segure o dedo, toque em + , escolha Scriptable e o tamanho (pequeno ou médio).</li>
             <li>Segure o widget → Editar widget → Script: Grana+.</li>
           </ol>
+          <div className="border-t border-ink-100 pt-3">
+            <p className="text-[13px] font-semibold text-ink-700">Sem o Scriptable? Use o app Atalhos</p>
+            <button onClick={copiarLinkAtalhos} className="btn-secondary mt-2 w-full">
+              {linkCopiado ? "Link copiado!" : "Copiar link para o Atalhos"}
+            </button>
+            <ol className="caption list-decimal space-y-1 pl-5 pt-2">
+              <li>No app Atalhos, toque em + e adicione a ação &quot;URL&quot;; cole o link.</li>
+              <li>Adicione &quot;Obter Conteúdo do URL&quot; e depois &quot;Mostrar Resultado&quot;.</li>
+              <li>Renomeie o atalho para &quot;Grana+&quot; e adicione o widget do Atalhos na tela inicial.</li>
+            </ol>
+          </div>
           <button onClick={gerar} className="btn-secondary min-h-10 w-full text-[13px]">
             Gerar nova chave
           </button>
