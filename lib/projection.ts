@@ -162,7 +162,10 @@ export function buildMonthlyProjection({
       despesaPontual,
       despesaTotal: despesaFixa + despesaPontual + gastos,
       receitaPendente,
-      despesaPendente: despesaPendente + gastos,
+      // Gasto do dia a dia é dinheiro que JÁ saiu (e o saldo da conta é
+      // atualizado depois): entra nas saídas do mês, mas não é descontado
+      // de novo do saldo previsto -- senão saía duas vezes.
+      despesaPendente,
       gastosDiarios: gastos,
     };
   }
