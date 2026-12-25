@@ -5,6 +5,11 @@ import type { Conta, GastoDiario, Item, Lancamento } from "@/lib/types";
 
 // Sempre na hora: o widget pede quando o iPhone manda atualizar.
 export const dynamic = "force-dynamic";
+// O cliente Supabase daqui não usa cookies, então o Next guardava a
+// resposta do banco no cache de dados da Vercel: o widget mostrava os
+// números da última publicação do app, não os de agora.
+export const fetchCache = "force-no-store";
+export const revalidate = 0;
 
 /**
  * Resumo do mês atual pro widget da tela inicial (app Scriptable).
@@ -30,6 +35,7 @@ export async function GET(request: Request) {
 
   const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
     auth: { persistSession: false },
+    global: { fetch: (input, init) => fetch(input, { ...init, cache: "no-store" }) },
   });
   const { data, error } = await supabase.rpc("widget_dados", { p_token: token });
   if (error) return Response.json({ erro: error.message }, { status: 500 });
