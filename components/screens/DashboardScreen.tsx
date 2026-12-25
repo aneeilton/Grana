@@ -531,6 +531,9 @@ export function DashboardScreen({
       <div className="space-y-6 px-4 pt-1">
         <MonthSelector competencia={competencia} onChange={setCompetencia} minCompetencia={MES_INICIAL} />
 
+        {/* No topo: é o lançamento mais frequente do dia a dia. */}
+        <DespesaDiariaCard competencia={competencia} gastosDiarios={gastosDiarios} onChange={setGastosDiarios} />
+
         {alertas.length > 0 && (
           <Card className="p-0">
             <div className="flex items-center gap-2.5 px-4 pb-1 pt-3.5">
@@ -812,7 +815,6 @@ export function DashboardScreen({
           )}
         </section>
 
-        <DespesaDiariaCard competencia={competencia} gastosDiarios={gastosDiarios} onChange={setGastosDiarios} />
 
         <section>
           <SectionHeader
