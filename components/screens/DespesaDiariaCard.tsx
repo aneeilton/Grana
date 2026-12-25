@@ -9,14 +9,33 @@ import { CATEGORIAS_GASTO, categoriaIcon, categoriaLabel } from "@/lib/categoria
 import { formatMoney, monthLabel } from "@/lib/format";
 import type { GastoDiario } from "@/lib/types";
 
+/**
+ * A partir deste dia, lançar um gasto desconta o valor do saldo da conta
+ * padrão na hora (e excluir devolve). Gastos de antes não mexem no saldo:
+ * até aí o saldo era atualizado à mão, e descontar de novo seria dobrar.
+ */
+const INICIO_ABATE_AUTOMATICO = "2026-12-26";
+
+/** Data local YYYY-MM-DD (toISOString usa UTC e virava o dia às 21h). */
+function dataLocal(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+function abateNoSaldo(criadoEm: Date): boolean {
+  return dataLocal(criadoEm) >= INICIO_ABATE_AUTOMATICO;
+}
+
 export function DespesaDiariaCard({
   competencia,
   gastosDiarios,
   onChange,
+  onAjustarSaldo,
 }: {
   competencia: string;
   gastosDiarios: GastoDiario[];
   onChange: (updater: (prev: GastoDiario[]) => GastoDiario[]) => void;
+  /** soma delta no saldo da conta padrão; devolve mensagem de erro ou null */
+  onAjustarSaldo?: (delta: number) => Promise<string | null>;
 }) {
   const supabase = createClient();
   const [categoria, setCategoria] = useState<string>(CATEGORIAS_GASTO[0].id);
@@ -52,7 +71,7 @@ export function DespesaDiariaCard({
     const hoje = new Date();
     const data =
       competencia === `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}-01`
-        ? hoje.toISOString().slice(0, 10)
+        ? dataLocal(hoje)
         : competencia;
 
     const { data: row, error } = await supabase
@@ -66,16 +85,31 @@ export function DespesaDiariaCard({
       })
       .select()
       .single();
-    setSaving(false);
-    if (error) return setError(error.message);
+    if (error) {
+      setSaving(false);
+      return setError(error.message);
+    }
     onChange((prev) => [...prev, row as GastoDiario]);
     setValor("");
     setDescricao("");
+    if (onAjustarSaldo && abateNoSaldo(hoje)) {
+      const erroSaldo = await onAjustarSaldo(-num);
+      if (erroSaldo) setError(`Gasto salvo, mas o saldo da conta não foi descontado: ${erroSaldo}`);
+    }
+    setSaving(false);
   }
 
-  async function remover(id: string) {
-    onChange((prev) => prev.filter((g) => g.id !== id));
-    await supabase.from("gastos_diarios").delete().eq("id", id);
+  async function remover(g: GastoDiario) {
+    if (!window.confirm(`Excluir o gasto "${g.descricao || categoriaLabel(g.categoria)}" de ${formatMoney(Number(g.valor))}?`)) return;
+    setError(null);
+    const { error } = await supabase.from("gastos_diarios").delete().eq("id", g.id);
+    if (error) return setError(error.message);
+    onChange((prev) => prev.filter((x) => x.id !== g.id));
+    // Devolve ao saldo só o que foi descontado na hora do lançamento.
+    if (onAjustarSaldo && abateNoSaldo(new Date(g.created_at))) {
+      const erroSaldo = await onAjustarSaldo(Number(g.valor));
+      if (erroSaldo) setError(`Gasto excluído, mas o valor não voltou para a conta: ${erroSaldo}`);
+    }
   }
 
   return (
@@ -123,6 +157,9 @@ export function DespesaDiariaCard({
             {saving ? "Salvando…" : `Adicionar em ${categoriaLabel(categoria)}`}
           </button>
         </form>
+        {onAjustarSaldo && abateNoSaldo(new Date()) && (
+          <p className="caption mt-2">O valor sai na hora do saldo da conta padrão.</p>
+        )}
         {error && (
           <p role="alert" className="mt-2 text-[13px] font-medium text-coral-500">
             Não foi possível salvar: {error}
@@ -146,7 +183,7 @@ export function DespesaDiariaCard({
                     <div className="flex shrink-0 items-center gap-3">
                       <span className="text-[15px] font-semibold text-ink-900">{formatMoney(Number(g.valor))}</span>
                       <button
-                        onClick={() => remover(g.id)}
+                        onClick={() => remover(g)}
                         className="icon-btn hover:text-coral-500"
                         aria-label={`Remover gasto ${g.descricao || categoriaLabel(g.categoria)}`}
                       >

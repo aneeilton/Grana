@@ -532,7 +532,12 @@ export function DashboardScreen({
         <MonthSelector competencia={competencia} onChange={setCompetencia} minCompetencia={MES_INICIAL} />
 
         {/* No topo: é o lançamento mais frequente do dia a dia. */}
-        <DespesaDiariaCard competencia={competencia} gastosDiarios={gastosDiarios} onChange={setGastosDiarios} />
+        <DespesaDiariaCard
+          competencia={competencia}
+          gastosDiarios={gastosDiarios}
+          onChange={setGastosDiarios}
+          onAjustarSaldo={contaPadraoId ? ajustarSaldoConta : undefined}
+        />
 
         {alertas.length > 0 && (
           <Card className="p-0">
