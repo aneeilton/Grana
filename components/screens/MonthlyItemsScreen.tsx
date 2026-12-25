@@ -599,14 +599,11 @@ export function MonthlyItemsScreen({
 
   async function ajustarSaldoConta(delta: number): Promise<string | null> {
     if (delta === 0 || !contaPadraoId) return null;
-    const conta = contas.find((c) => c.id === contaPadraoId);
-    if (!conta) return "Conta padrão não encontrada";
-    const novoSaldo = Number(conta.saldo_corrente) + delta;
+    // Soma feita no banco, em cima do saldo daquele instante (ver migração
+    // 0016): com "saldo da tela + delta", uma tela desatualizada apagava
+    // um ajuste feito em outra aba ou aparelho.
     const { data, error } = await supabase
-      .from("contas")
-      .update({ saldo_corrente: novoSaldo })
-      .eq("id", contaPadraoId)
-      .select()
+      .rpc("ajustar_saldo", { p_conta: contaPadraoId, p_delta: delta })
       .single();
     if (error || !data) {
       return error?.message ?? "Falha ao atualizar saldo da conta";

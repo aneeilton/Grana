@@ -58,13 +58,15 @@ export async function GET(request: Request) {
   const proximo = serie.find((m) => m.competencia > competencia);
 
   const rendimentoMensal = (aplicado * taxa) / 100;
+  // Saldo do dia a dia: só conta corrente (o aplicado vem em linha própria).
+  const saldoContaPrevisto = saldoContas + mes.receitaPendente - mes.despesaPendente;
 
   if (url.searchParams.get("formato") === "texto") {
     const texto = [
       `Grana+ · ${monthYearLabel(competencia)}`,
       `Entradas: ${formatMoney(mes.receitaTotal)}`,
       `Saídas: ${formatMoney(mes.despesaTotal)}`,
-      `Saldo previsto: ${formatMoney(mes.saldoFinal)}`,
+      `Saldo em conta previsto: ${formatMoney(saldoContaPrevisto)}`,
       `Aplicado: ${formatMoney(aplicado)}`,
       `Rende/mês (${String(taxa).replace(".", ",")}%): + ${formatMoney(rendimentoMensal)}`,
     ].join("\n");
@@ -81,6 +83,7 @@ export async function GET(request: Request) {
       saidas: mes.despesaTotal,
       saidasPendentes: mes.despesaPendente,
       saldoAtual: saldoContas + aplicado,
+      saldoContaPrevisto,
       saldoPrevisto: mes.saldoFinal,
       saldoPrevistoProximoMes: proximo?.saldoFinal ?? null,
       aplicado,

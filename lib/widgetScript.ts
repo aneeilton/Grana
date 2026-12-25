@@ -78,7 +78,8 @@ async function montar() {
   linha(w, "Entradas", brl(d.entradas), C.verde, tam);
   linha(w, "Saídas", brl(d.saidas), C.vermelho, tam);
   w.addSpacer(2);
-  linha(w, pequeno ? "Saldo prev." : "Saldo previsto", brl(d.saldoPrevisto), d.saldoPrevisto < 0 ? C.vermelho : C.texto, tam + 1);
+  const saldo = d.saldoContaPrevisto ?? d.saldoPrevisto;
+  linha(w, pequeno ? "Conta prev." : "Saldo em conta prev.", brl(saldo), saldo < 0 ? C.vermelho : C.texto, tam + 1);
 
   if (!pequeno) {
     w.addSpacer(4);

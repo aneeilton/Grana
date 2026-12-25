@@ -175,14 +175,11 @@ export function DashboardScreen({
 
   async function ajustarSaldoConta(delta: number): Promise<string | null> {
     if (delta === 0 || !contaPadraoId) return null;
-    const conta = contas.find((c) => c.id === contaPadraoId);
-    if (!conta) return "Conta padrão não encontrada";
-    const novoSaldo = Number(conta.saldo_corrente) + delta;
+    // Soma feita no banco, em cima do saldo daquele instante (ver migração
+    // 0016): com "saldo da tela + delta", uma tela desatualizada apagava
+    // um ajuste feito em outra aba ou aparelho.
     const { data, error } = await supabase
-      .from("contas")
-      .update({ saldo_corrente: novoSaldo })
-      .eq("id", contaPadraoId)
-      .select()
+      .rpc("ajustar_saldo", { p_conta: contaPadraoId, p_delta: delta })
       .single();
     if (error || !data) {
       return error?.message ?? "Falha ao atualizar saldo da conta";
@@ -377,7 +374,11 @@ export function DashboardScreen({
     return Math.max(1, ultimoDia - hoje.getDate() + 1);
   }, []);
 
-  const sobraHoje = Math.max(0, mesAtual.saldoFinal) / diasRestantesNoMes;
+  // Dinheiro do dia a dia = só conta corrente. O aplicado fica de fora:
+  // somar ele aqui fazia o "por dia" virar dezenas de milhares de reais
+  // depois que o grosso do dinheiro foi pra aplicação.
+  const livreContaCorrente = saldoContas + mesAtual.receitaPendente - mesAtual.despesaPendente;
+  const sobraHoje = Math.max(0, livreContaCorrente) / diasRestantesNoMes;
 
   const saudeFinanceira = useMemo(() => {
     const scoreComprometimento = Math.max(0, Math.min(100, 100 - resumoSemestre.comprometimento));
@@ -472,9 +473,19 @@ export function DashboardScreen({
         urgente: true,
         ordem: -999,
       });
+    } else if (livreContaCorrente < 0) {
+      // Com aplicação cobrindo: o mês fecha, mas a conta corrente não --
+      // avisa quanto resgatar antes de entrar no cheque especial.
+      lista.unshift({
+        id: "conta-vermelho",
+        texto: "Conta corrente fecha o mês no negativo: resgate da aplicação",
+        valor: livreContaCorrente,
+        urgente: true,
+        ordem: -999,
+      });
     }
     return lista;
-  }, [items, lancamentos, compras, livreAposFaturas]);
+  }, [items, lancamentos, compras, livreAposFaturas, livreContaCorrente]);
   const [alertasTodos, setAlertasTodos] = useState(false);
 
   const barrasSemestre: MonthBar[] = proximoSemestre.map((m) => ({
@@ -550,18 +561,24 @@ export function DashboardScreen({
 
         <SummaryCard
           tone="accent"
-          title="Saldo nas contas"
-          value={fmt(saldoAtual)}
+          title="Saldo em conta corrente"
+          value={fmt(saldoContas)}
           subtitle={
-            <span className="flex items-start gap-1.5">
-              {livreAposFaturas >= 0 ? (
-                <Wallet size={15} strokeWidth={2.25} className="mt-0.5 shrink-0" aria-hidden />
-              ) : (
-                <TriangleAlert size={15} strokeWidth={2.25} className="mt-0.5 shrink-0" aria-hidden />
-              )}
-              <span>
-                {fmt(livreAposFaturas)} previstos até o fim do mês · {fmt(sobraHoje)} por dia
+            <span className="block space-y-0.5">
+              <span className="flex items-start gap-1.5">
+                {livreContaCorrente >= 0 ? (
+                  <Wallet size={15} strokeWidth={2.25} className="mt-0.5 shrink-0" aria-hidden />
+                ) : (
+                  <TriangleAlert size={15} strokeWidth={2.25} className="mt-0.5 shrink-0" aria-hidden />
+                )}
+                <span>
+                  {fmt(livreContaCorrente)} previstos até o fim do mês
+                  {livreContaCorrente > 0 ? ` · ${fmt(sobraHoje)} por dia` : ""}
+                </span>
               </span>
+              {totalAplicado > 0 && (
+                <span className="block pl-[21px] text-white/75">+ {fmt(totalAplicado)} aplicados</span>
+              )}
             </span>
           }
         >
@@ -607,7 +624,7 @@ export function DashboardScreen({
               </span>
             </div>
             <p className="caption mt-1">
-              Saldo projetado até {ultimoDiaMes}/{monthLabel(competencia).toLowerCase()}:{" "}
+              Saldo projetado até {ultimoDiaMes}/{monthLabel(competencia).toLowerCase()} (contas + aplicado):{" "}
               <span className="font-semibold text-ink-900">{fmt(mes.saldoFinal)}</span>
             </p>
           </Card>
